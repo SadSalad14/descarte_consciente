@@ -99,10 +99,10 @@ Dependências: `react-native-maps`, `expo-location`, `expo-camera`, `expo-image-
 
 ## Equipe
 
-| Integrante | Papel técnico |
+| Integrante | Papel técnico | Github |
 |---|---|
-| Silas Francisco | _preencher_ |
-| Tiago da Silva | _preencher_ |
-| Cayo Alexandre | _preencher_ |
-| Lucas Matheus | _preencher_ |
-| Maciel Henrique | _preencher_ |
+| Silas Francisco | FrontEnd | -- |
+| Tiago da Silva | _FrontEnd_ | -- |
+| Cayo Alexandre | Backend | -- |
+| Lucas Matheus | _Banco de dados_ | -- |
+| Maciel Henrique | _Backend_ + _Servidor_ | github.com/SadSalad14 |
