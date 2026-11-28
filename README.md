@@ -105,4 +105,4 @@ Dependências: `react-native-maps`, `expo-location`, `expo-camera`, `expo-image-
 | Tiago da Silva | Front-end | — |
 | Cayo Alexandre | Backend | — |
 | Lucas Matheus | Banco de dados | — |
-| Maciel Henrique | Backend e servidor | [@SadSalad14] (https://github.com/SadSalad14) |
+| Maciel Henrique | Backend e servidor | [@SadSalad14](https://github.com/SadSalad14) |
