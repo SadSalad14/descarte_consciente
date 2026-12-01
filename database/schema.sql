@@ -1,5 +1,5 @@
 -- =====================================================================
--- Descarte Consciente: criação do banco de dados (DDL)
+-- EcoPoint: criação do banco de dados (DDL)
 -- SGBD: PostgreSQL (hospedado no Supabase)
 --
 -- Pode ser executado quantas vezes quiser: só cria o que ainda não existe.

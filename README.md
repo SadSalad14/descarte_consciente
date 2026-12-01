@@ -1,6 +1,6 @@
-# Descarte Consciente
+# EcoPoint
 
-Aplicativo de celular para denunciar **falta de coleta de lixo** e mostrar, em um mapa de calor, onde os problemas se concentram. Projeto da equipe **Voz do Cidadão** (turma 4NA, Machine Learning, Uninassau) para o desafio **Gestão digital de resíduos sólidos urbanos**, do Banco de Oportunidades da Prefeitura do Recife.
+Aplicativo de celular para denunciar **falta de coleta de lixo** e mostrar, em um mapa de calor, onde os problemas se concentram. Projeto da equipe **EcoPoint** (turma 4NA, Machine Learning, Uninassau) para o desafio **Gestão digital de resíduos sólidos urbanos**, do Banco de Oportunidades da Prefeitura do Recife.
 
 ## O que o app faz
 
@@ -27,11 +27,11 @@ O agrupamento das denúncias usa **DBSCAN** (aprendizado de máquina não superv
 ## Estrutura do repositório
 
 ```
-descarte-consciente/
-├── backend/      servidor Flask (app.py, requirements.txt, .env.example)
+descarte_consciente/
+├── backend/      servidor Flask (app.py, requirements.txt, .env.example, tests/)
 ├── database/     schema.sql (criação das tabelas) e seed.sql (dados iniciais)
 ├── mobile/       código do aplicativo (App.js, api.js e telas)
-└── docs/         documentação técnica e apresentação
+└── docs/         documentação técnica (arquitetura da solução)
 ```
 
 | Arquivo (mobile/) | Responsabilidade |
@@ -67,6 +67,20 @@ O desenvolvimento foi feito no **Expo Snack** (SDK 54). Crie um Snack, copie os 
 
 Dependências: `react-native-maps`, `expo-location`, `expo-camera`, `expo-image-manipulator`, `@react-native-async-storage/async-storage` e `@expo/vector-icons`.
 
+### 4. Testes
+Os testes de integração do servidor (52 verificações) rodam em um PostgreSQL **local** de teste:
+```bash
+createdb descarte_test
+pip install -r backend/requirements.txt -r backend/requirements-dev.txt
+export TEST_DATABASE_URL="postgresql://USUARIO:SENHA@localhost:5432/descarte_test"
+python backend/tests/test_integracao.py
+```
+O teste apaga as tabelas do banco informado, por isso só roda se o nome terminar em `_test` e o endereço não for do Supabase nem do Render.
+
+## Documentação
+
+A arquitetura da solução está em [`docs/Documentacao_AV2_Arquitetura.md`](docs/Documentacao_AV2_Arquitetura.md) (também em PDF), com diagramas, modelo do banco, fluxos e decisões.
+
 ## Rotas do servidor
 
 | Rota | Login | Função |
@@ -99,10 +113,10 @@ Dependências: `react-native-maps`, `expo-location`, `expo-camera`, `expo-image-
 
 ## Equipe
 
-| Integrante | Papel técnico | GitHub |
-|---|---|---|
-| Silas Francisco | Front-end | — |
-| Tiago da Silva | Front-end | — |
-| Cayo Alexandre | Backend | — |
-| Lucas Matheus | Banco de dados | — |
-| Maciel Henrique | Backend e servidor | [@SadSalad14](https://github.com/SadSalad14) |
+| Integrante | Papel técnico |
+|---|---|
+| Silas Francisco | Front-end |
+| Tiago da Silva | Front-end |
+| Cayo Alexandre | Back-end |
+| Lucas Matheus | Banco de dados |
+| Maciel Henrique | Back-end e servidor |

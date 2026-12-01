@@ -1,5 +1,5 @@
 """
-Backend do Descarte Consciente: Flask + DBSCAN + contas de usuário.
+Backend do EcoPoint: Flask + DBSCAN + contas de usuário.
 
 Estrutura (a mesma do app FINDRISC):
   app (React Native) -> api.js -> este servidor (Render) -> banco (Supabase)

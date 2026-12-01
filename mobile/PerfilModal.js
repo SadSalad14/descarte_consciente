@@ -128,7 +128,7 @@ export default function PerfilModal({ visivel, onFechar, usuario, onSessaoMudou,
       >
         <View style={styles.card}>
           <View style={styles.cabecalho}>
-            <Text style={styles.titulo}>{usuario ? 'Meu perfil' : 'Entrar no Descarte Consciente'}</Text>
+            <Text style={styles.titulo}>{usuario ? 'Meu perfil' : 'Entrar no EcoPoint'}</Text>
             <TouchableOpacity onPress={fechar} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
               <Ionicons name="close" size={24} color="#666" />
             </TouchableOpacity>
