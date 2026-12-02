@@ -1,6 +1,6 @@
-# EcoPoint
+# Descarte Consciente
 
-Aplicativo de celular para denunciar **falta de coleta de lixo** e mostrar, em um mapa de calor, onde os problemas se concentram. Projeto da equipe **EcoPoint** (turma 4NA, Machine Learning, Uninassau) para o desafio **Gestão digital de resíduos sólidos urbanos**, do Banco de Oportunidades da Prefeitura do Recife.
+Aplicativo de celular para denunciar **falta de coleta de lixo** e mostrar, em um mapa de calor, onde os problemas se concentram. Projeto da equipe **Descarte Consciente** (turma 4NA, Machine Learning, Uninassau) para o desafio **Gestão digital de resíduos sólidos urbanos**, do Banco de Oportunidades da Prefeitura do Recife.
 
 ## O que o app faz
 
@@ -60,10 +60,10 @@ cp .env.example .env        # preencha DATABASE_URL e JWT_SECRET
 export $(grep -v '^#' .env | xargs)
 python app.py               # ou, em produção: gunicorn app:app
 ```
-No Render: Web Service apontando para a pasta `backend` (Root Directory), Build Command `pip install -r requirements.txt`, Start Command `gunicorn app:app` e as variáveis `DATABASE_URL` e `JWT_SECRET`.
+No Render: Web Service apontando para a pasta `backend` (Root Directory), Build Command `pip install -r requirements.txt`, Start Command `gunicorn app:app` e as variáveis `DATABASE_URL` e `JWT_SECRET` configuradas.
 
 ### 3. Aplicativo
-O desenvolvimento foi feito no **Expo Snack** (SDK 54). Crie um Snack, copie os arquivos de `mobile/`, aceite as dependências e abra no celular com o **Expo Go**. Antes, ajuste o endereço do servidor em `API_URL`, no topo de `mobile/api.js`.
+O desenvolvimento foi feito no **Expo Snack** (SDK 54). Crie um Snack, copie os arquivos de `mobile/`, aceite as dependências e abra no celular com o **Expo Go**. Antes, ajuste o endereço do servidor em `mobile/api.js`.
 
 Dependências: `react-native-maps`, `expo-location`, `expo-camera`, `expo-image-manipulator`, `@react-native-async-storage/async-storage` e `@expo/vector-icons`.
 
