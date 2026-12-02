@@ -119,4 +119,4 @@ A arquitetura da solução está em [`docs/Documentacao_AV2_Arquitetura.md`](doc
 | Tiago da Silva | Front-end | - |
 | Cayo Alexandre | Back-end | - |
 | Lucas Matheus | Banco de dados | - |
-| Maciel Henrique | Back-end e servidor | (SadSalad)[https://github.com/SadSalad14] |
+| Maciel Henrique | Back-end e servidor | [SadSalad](https://github.com/SadSalad14) |
