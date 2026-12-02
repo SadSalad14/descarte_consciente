@@ -113,10 +113,10 @@ A arquitetura da solução está em [`docs/Documentacao_AV2_Arquitetura.md`](doc
 
 ## Equipe
 
-| Integrante | Papel técnico |
-|---|---|
-| Silas Francisco | Front-end |
-| Tiago da Silva | Front-end |
-| Cayo Alexandre | Back-end |
-| Lucas Matheus | Banco de dados |
-| Maciel Henrique | Back-end e servidor |
+| Integrante | Papel técnico | Github |
+|---|---|---|
+| Silas Francisco | Front-end | - |
+| Tiago da Silva | Front-end | - |
+| Cayo Alexandre | Back-end | - |
+| Lucas Matheus | Banco de dados | - |
+| Maciel Henrique | Back-end e servidor | (SadSalad)[https://github.com/SadSalad14] |
