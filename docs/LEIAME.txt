@@ -1,3 +1,0 @@
-Coloque aqui os documentos da entrega:
-- Template de Documentação atualizado (foco na Arquitetura da Solução)
-- Guia das ferramentas e roteiro de apresentação (PDFs)
