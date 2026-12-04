@@ -508,3 +508,96 @@ def heatmap():
         })
 
     return jsonify({"pontos": pontos})
+
+
+# ---------------------------------------------------------------- fotos das denúncias
+def _buscar_foto(denuncia_id):
+    conn = get_conn()
+    cur = conn.cursor()
+    cur.execute("SELECT foto FROM denuncias WHERE id = %s", (denuncia_id,))
+    linha = cur.fetchone()
+    cur.close()
+    conn.close()
+    if not linha or linha[0] is None:
+        return None
+    return bytes(linha[0])
+
+
+@app.route("/denuncias/<int:denuncia_id>/foto64", methods=["GET"])
+@exige_login
+def foto_base64(denuncia_id):
+    foto = _buscar_foto(denuncia_id)
+    if foto is None:
+        return jsonify({"erro": "Foto não encontrada."}), 404
+    return jsonify({"id": denuncia_id, "foto_base64": base64.b64encode(foto).decode("ascii")})
+
+
+@app.route("/denuncias/<int:denuncia_id>/foto", methods=["GET"])
+@exige_login
+def foto_jpeg(denuncia_id):
+    foto = _buscar_foto(denuncia_id)
+    if foto is None:
+        return jsonify({"erro": "Foto não encontrada."}), 404
+    return Response(foto, mimetype="image/jpeg")
+
+
+# ---------------------------------------------------------------- pontos de coleta
+@app.route("/pontos-coleta", methods=["GET"])
+def listar_pontos_coleta():
+    conn = get_conn()
+    cur = conn.cursor()
+    cur.execute("SELECT id, nome, lat, lng, tipo FROM pontos_coleta ORDER BY id")
+    rows = cur.fetchall()
+    cur.close()
+    conn.close()
+    pontos = [{"id": r[0], "nome": r[1], "lat": r[2], "lng": r[3], "tipo": r[4]} for r in rows]
+    return jsonify({"pontos": pontos})
+
+
+@app.route("/pontos-coleta", methods=["POST"])
+@exige_login
+def criar_ponto_coleta():
+    espere = limite_excedido("ponto:%d" % g.usuario_id, 10, 3600)
+    if espere:
+        return resposta_429(espere)
+
+    data = request.get_json(silent=True) or {}
+    nome = str(data.get("nome") or "").strip()[:100]
+    lat = data.get("lat")
+    lng = data.get("lng")
+    tipo = data.get("tipo") or "outro"
+
+    if not nome:
+        return jsonify({"erro": "Dê um nome ao ponto de coleta."}), 400
+    if not coordenadas_validas(lat, lng):
+        return jsonify({"erro": "lat e lng são obrigatórios e precisam ser coordenadas válidas"}), 400
+    if tipo not in TIPOS_PONTO_VALIDOS:
+        return jsonify({"erro": "tipo deve ser um de %s" % sorted(TIPOS_PONTO_VALIDOS)}), 400
+
+    conn = get_conn()
+    cur = conn.cursor()
+    try:
+        cur.execute(
+            "INSERT INTO pontos_coleta (nome, lat, lng, tipo, criado_em, usuario_id) "
+            "VALUES (%s, %s, %s, %s, %s, %s) RETURNING id",
+            (nome, lat, lng, tipo, time.time(), g.usuario_id),
+        )
+        novo_id = cur.fetchone()[0]
+        conn.commit()
+    finally:
+        cur.close()
+        conn.close()
+    return jsonify({"status": "ok", "id": novo_id, "mensagem": "Ponto de coleta cadastrado!"}), 201
+
+
+@app.route("/", methods=["GET"])
+def saude():
+    # Rota simples para conferir se o servidor está no ar (abre no navegador)
+    return jsonify({"status": "ok", "servico": "descarte-consciente"})
+
+
+# Cria as tabelas ao subir (também com gunicorn, que importa o módulo sem rodar o __main__)
+init_db()
+
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)), debug=False)
