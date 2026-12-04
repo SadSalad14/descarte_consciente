@@ -12,20 +12,21 @@ Contas:
   - A espera de 50 s entre denúncias agora também é aplicada aqui, por usuário.
 
 Rotas:
-  POST /auth/registrar       cria conta e já devolve o token
-  POST /auth/entrar          login
-  GET  /auth/eu              valida o token e devolve contagens da conta
-  POST /auth/excluir-conta   apaga a conta (pede a senha de novo)
-  POST /denuncias            (login) registra uma denúncia (a foto do lixo é obrigatória)
+  POST /auth/registrar        cria conta e já devolve o token
+  POST /auth/entrar           login
+  GET  /auth/eu               valida o token e devolve contagens da conta
+  POST /auth/excluir-conta    apaga a conta (pede a senha de novo)
+  POST /denuncias             (login) registra uma denúncia (a foto do lixo é obrigatória)
   GET  /denuncias/<id>/foto64 (login) foto em base64 (usada pelo app)
-  GET  /denuncias/<id>/foto  (login) a mesma foto como arquivo JPEG
-  GET  /heatmap              clusters (DBSCAN) com peso e as fotos de cada local
-  GET  /pontos-coleta        pontos de coleta (os de exemplo vêm do database/seed.sql)
-  POST /pontos-coleta        (login) informa um novo ponto de coleta
+  GET  /denuncias/<id>/foto   (login) a mesma foto como arquivo JPEG
+  GET  /heatmap               clusters (DBSCAN) com peso e as fotos de cada local
+  GET  /pontos-coleta         pontos de coleta (os de exemplo vêm do database/seed.sql)
+  POST /pontos-coleta         (login) informa um novo ponto de coleta
 
 Variáveis de ambiente OBRIGATÓRIAS (no Render, aba Environment):
-  DATABASE_URL  string de conexão do Supabase (Session pooler)
-  JWT_SECRET    texto longo e aleatório (mínimo 32 caracteres), usado para assinar os tokens
+  DATABASE_URL    string de conexão do Supabase (Session pooler)
+  JWT_SECRET      texto longo e aleatório (mínimo 32 caracteres), usado para assinar os tokens
+  GEMINI_API_KEY  chave gratuita da API do Google AI Studio para validar as fotos de lixo
 
 Start Command no Render:
   gunicorn app:app
@@ -33,6 +34,7 @@ Start Command no Render:
 
 import base64
 import binascii
+import json
 import math
 import os
 import re
@@ -44,6 +46,8 @@ import jwt
 import numpy as np
 import psycopg2
 from flask import Flask, Response, g, jsonify, request
+from google import genai
+from google.genai import types
 from psycopg2 import errors
 from sklearn.cluster import DBSCAN
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -72,6 +76,9 @@ if not JWT_SECRET or len(JWT_SECRET) < 32:
         "um texto aleatório de pelo menos 32 caracteres (ele assina os tokens de login)."
     )
 
+GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")
+gemini_client = genai.Client(api_key=GEMINI_API_KEY) if GEMINI_API_KEY else None
+
 # --- Contas e segurança ---
 TOKEN_VALIDADE_SEGUNDOS = 30 * 24 * 3600  # 30 dias
 COOLDOWN_DENUNCIA_SEGUNDOS = 50
@@ -88,6 +95,43 @@ MIN_DENUNCIAS_POR_CLUSTER = 2
 CAP_DENUNCIAS = 10   # nº de denúncias que já satura o peso em 1.0 (vermelho máximo)
 
 TIPOS_LIXO_VALIDOS = {"domestico", "entulho", "reciclavel", "volumoso", "perigoso"}
+
+PROMPT_VALIDACAO_LIXO = """
+Analise esta imagem enviada por um usuário em um aplicativo de denúncia de lixo e falta de coleta.
+Responda APENAS com um JSON válido no formato:
+{"eh_lixo": true ou false, "motivo": "explicação curta em português"}
+
+Considere "eh_lixo": true apenas quando houver lixo, resíduos sólidos, entulho, sacos de lixo acumulados,
+lixo jogado em via pública/terreno ou caçamba/ponto de coleta transbordando.
+Considere "eh_lixo": false para selfies, rostos, animais de estimação, paisagens limpas, telas,
+documentos, objetos domésticos sem contexto de descarte/lixo, ou imagens irreconhecíveis.
+"""
+
+
+def verificar_imagem_e_lixo(image_bytes: bytes, mime_type: str = "image/jpeg") -> dict:
+    if not gemini_client:
+        raise RuntimeError("Variável de ambiente GEMINI_API_KEY não configurada no servidor.")
+
+    response = gemini_client.models.generate_content(
+        model="gemini-2.5-flash",
+        contents=[
+            types.Part.from_bytes(data=image_bytes, mime_type=mime_type),
+            PROMPT_VALIDACAO_LIXO,
+        ],
+        config=types.GenerateContentConfig(
+            temperature=0,
+            response_mime_type="application/json",
+            response_schema={
+                "type": "OBJECT",
+                "properties": {
+                    "eh_lixo": {"type": "BOOLEAN"},
+                    "motivo": {"type": "STRING"},
+                },
+                "required": ["eh_lixo", "motivo"],
+            },
+        ),
+    )
+    return json.loads(response.text)
 
 
 # ---------------------------------------------------------------- banco
@@ -354,6 +398,19 @@ def criar_denuncia():
     except ValueError as erro:
         return jsonify({"erro": str(erro)}), 400
 
+    # Validação por IA antes de aplicar cooldown e salvar no banco
+    try:
+        resultado_ia = verificar_imagem_e_lixo(foto, "image/jpeg")
+    except Exception as erro:
+        return jsonify({"erro": f"Não foi possível validar a foto agora: {erro}"}), 503
+
+    if not resultado_ia.get("eh_lixo"):
+        motivo = resultado_ia.get("motivo") or "A imagem não corresponde a lixo ou descarte irregular."
+        return jsonify({
+            "erro": f"Denúncia inválida ou cancelada: {motivo}",
+            "motivo": motivo,
+        }), 400
+
     conn = get_conn()
     cur = conn.cursor()
     try:
@@ -375,7 +432,7 @@ def criar_denuncia():
     finally:
         cur.close()
         conn.close()
-    return jsonify({"status": "ok"}), 201
+    return jsonify({"status": "ok", "mensagem": "Denúncia feita com sucesso!"}), 201
 
 
 def calcular_peso(num_denuncias):
@@ -405,113 +462,4 @@ def heatmap():
     labels = clustering.labels_
 
     def fotos_de(indices):
-        # as fotos mais recentes do local, no máximo MAX_FOTOS_POR_LOCAL
-        com_foto = sorted((i for i in indices if tem_foto[i]), key=lambda i: ids[i], reverse=True)
-        return [{"id": ids[i], "tipo_lixo": tipos[i]} for i in com_foto[:MAX_FOTOS_POR_LOCAL]]
-
-    pontos = []
-
-    # Denúncia isolada = cluster de tamanho 1. Mesma fórmula de peso dos clusters;
-    # o app decide se mostra como círculo branco ou entra no heatmap colorido,
-    # com base no campo num_denuncias (LIMITE_DESTAQUE no App.js).
-    for i, label in enumerate(labels):
-        if label == -1:
-            pontos.append({"lat": coords[i][0], "lng": coords[i][1], "weight": calcular_peso(1),
-                           "num_denuncias": 1, "fotos": fotos_de([i])})
-
-    for label in set(labels):
-        if label == -1:
-            continue
-        indices = [i for i, rotulo in enumerate(labels) if rotulo == label]
-        centro_lat, centro_lng = coords[indices].mean(axis=0)
-        pontos.append({"lat": centro_lat, "lng": centro_lng, "weight": calcular_peso(len(indices)),
-                       "num_denuncias": len(indices), "fotos": fotos_de(indices)})
-
-    return jsonify({"pontos": pontos})
-
-
-def buscar_foto(denuncia_id):
-    """Devolve os bytes da foto de uma denúncia, ou None se a denúncia não existe ou não tem foto."""
-    conn = get_conn()
-    cur = conn.cursor()
-    cur.execute("SELECT foto FROM denuncias WHERE id = %s", (denuncia_id,))
-    linha = cur.fetchone()
-    cur.close()
-    conn.close()
-    if not linha or linha[0] is None:
-        return None
-    return bytes(linha[0])
-
-
-# Fotos podem mostrar pessoas, placas e casas: as duas rotas abaixo exigem login.
-
-@app.route("/denuncias/<int:denuncia_id>/foto64", methods=["GET"])
-@exige_login
-def foto_da_denuncia_base64(denuncia_id):
-    """Foto em base64 dentro de um JSON. É o que o app usa: passa pelo mesmo caminho
-    (fetch + token) de todas as outras chamadas e vira uma imagem "data:" na tela."""
-    foto = buscar_foto(denuncia_id)
-    if foto is None:
-        return jsonify({"erro": "Foto não encontrada."}), 404
-    return jsonify({"foto_base64": base64.b64encode(foto).decode("ascii")})
-
-
-@app.route("/denuncias/<int:denuncia_id>/foto", methods=["GET"])
-@exige_login
-def foto_da_denuncia(denuncia_id):
-    """A mesma foto como arquivo JPEG (útil para IA, testes e ferramentas externas)."""
-    foto = buscar_foto(denuncia_id)
-    if foto is None:
-        return jsonify({"erro": "Foto não encontrada."}), 404
-    return Response(foto, mimetype="image/jpeg", headers={"Cache-Control": "private, max-age=86400"})
-
-
-@app.route("/pontos-coleta", methods=["GET"])
-def listar_pontos_coleta():
-    conn = get_conn()
-    cur = conn.cursor()
-    cur.execute("SELECT nome, lat, lng, tipo FROM pontos_coleta ORDER BY id")
-    rows = cur.fetchall()
-    cur.close()
-    conn.close()
-
-    return jsonify({"pontos": [
-        {"nome": nome, "lat": lat, "lng": lng, "tipo": tipo} for (nome, lat, lng, tipo) in rows
-    ]})
-
-
-@app.route("/pontos-coleta", methods=["POST"])
-@exige_login
-def criar_ponto_coleta():
-    data = request.get_json(silent=True) or {}
-    nome = str(data.get("nome") or "").strip()[:80]
-    lat = data.get("lat")
-    lng = data.get("lng")
-    tipo = data.get("tipo", "outro")
-
-    if not nome or not coordenadas_validas(lat, lng):
-        return jsonify({"erro": "nome, lat e lng são obrigatórios"}), 400
-    if tipo not in TIPOS_PONTO_VALIDOS:
-        return jsonify({"erro": "tipo deve ser um de %s" % sorted(TIPOS_PONTO_VALIDOS)}), 400
-
-    conn = get_conn()
-    cur = conn.cursor()
-    cur.execute(
-        "INSERT INTO pontos_coleta (nome, lat, lng, tipo, criado_em, usuario_id) VALUES (%s, %s, %s, %s, %s, %s)",
-        (nome, lat, lng, tipo, time.time(), g.usuario_id),
-    )
-    conn.commit()
-    cur.close()
-    conn.close()
-    return jsonify({"status": "ok"}), 201
-
-
-init_db()
-
-if __name__ == "__main__":
-    # Hosts costumam informar a porta pela variável PORT
-    app.run(
-        debug=os.environ.get("FLASK_DEBUG") == "1",
-        host="0.0.0.0",
-        port=int(os.environ.get("PORT", 5000)),
-    )
+        # as fotos
