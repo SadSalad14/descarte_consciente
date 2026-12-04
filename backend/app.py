@@ -96,27 +96,40 @@ CAP_DENUNCIAS = 10   # nº de denúncias que já satura o peso em 1.0 (vermelho 
 
 TIPOS_LIXO_VALIDOS = {"domestico", "entulho", "reciclavel", "volumoso", "perigoso"}
 
+CODIGO_TESTE_LIXO = "teste"
+
 PROMPT_VALIDACAO_LIXO = """
 Analise esta imagem enviada por um usuário em um aplicativo de denúncia de lixo e falta de coleta.
-Responda APENAS com um JSON válido no formato:
-{"eh_lixo": true ou false, "motivo": "explicação curta em português"}
+Você também receberá o comentário/complemento enviado junto com a denúncia.
 
-Considere "eh_lixo": true apenas quando houver lixo, resíduos sólidos, entulho, sacos de lixo acumulados,
-lixo jogado em via pública/terreno ou caçamba/ponto de coleta transbordando.
-Considere "eh_lixo": false para selfies, rostos, animais de estimação, paisagens limpas, telas,
-documentos, objetos domésticos sem contexto de descarte/lixo, ou imagens irreconhecíveis.
+Regra de exceção para apresentação/teste:
+Se o comentário/complemento contiver o código/palavra de teste "{codigo_teste}" (independentemente de maiúsculas/minúsculas ou de estar junto de outras palavras), considere "eh_lixo": true mesmo que a foto não mostre lixo.
+
+Regra padrão (quando NÃO houver o código de teste no comentário):
+- Considere "eh_lixo": true apenas quando houver lixo, resíduos sólidos, entulho, sacos de lixo acumulados,
+  lixo jogado em via pública/terreno ou caçamba/ponto de coleta transbordando.
+- Considere "eh_lixo": false para selfies, rostos, animais de estimação, paisagens limpas, telas,
+  documentos, objetos domésticos sem contexto de descarte/lixo, ou imagens irreconhecíveis.
+
+Responda APENAS com um JSON válido no formato:
+{{"eh_lixo": true ou false, "motivo": "explicação curta em português"}}
 """
 
 
-def verificar_imagem_e_lixo(image_bytes: bytes, mime_type: str = "image/jpeg") -> dict:
+def verificar_imagem_e_lixo(image_bytes: bytes, mime_type: str = "image/jpeg", comentario: str = "") -> dict:
     if not gemini_client:
         raise RuntimeError("Variável de ambiente GEMINI_API_KEY não configurada no servidor.")
+
+    texto_comentario = (comentario or "").strip()
+    instrucao = PROMPT_VALIDACAO_LIXO.format(codigo_teste=CODIGO_TESTE_LIXO)
+    contexto_usuario = f"Comentário/complemento da denúncia: {texto_comentario or '(vazio)'}"
 
     response = gemini_client.models.generate_content(
         model="gemini-3.5-flash-lite",
         contents=[
             types.Part.from_bytes(data=image_bytes, mime_type=mime_type),
-            PROMPT_VALIDACAO_LIXO,
+            instrucao,
+            contexto_usuario,
         ],
         config=types.GenerateContentConfig(
             temperature=0,
@@ -400,7 +413,7 @@ def criar_denuncia():
 
     # Validação por IA antes de aplicar cooldown e salvar no banco
     try:
-        resultado_ia = verificar_imagem_e_lixo(foto, "image/jpeg")
+        resultado_ia = verificar_imagem_e_lixo(foto, "image/jpeg", descricao)
     except Exception as erro:
         return jsonify({"erro": f"Não foi possível validar a foto agora: {erro}"}), 503
 
