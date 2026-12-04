@@ -113,7 +113,7 @@ def verificar_imagem_e_lixo(image_bytes: bytes, mime_type: str = "image/jpeg") -
         raise RuntimeError("Variável de ambiente GEMINI_API_KEY não configurada no servidor.")
 
     response = gemini_client.models.generate_content(
-        model="gemini-2.5-flash",
+        model="gemini-3.5-flash-lite",
         contents=[
             types.Part.from_bytes(data=image_bytes, mime_type=mime_type),
             PROMPT_VALIDACAO_LIXO,
