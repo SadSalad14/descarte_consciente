@@ -462,4 +462,36 @@ def heatmap():
     labels = clustering.labels_
 
     def fotos_de(indices):
-        # as fotos
+        # as fotos mais recentes do local, no máximo MAX_FOTOS_POR_LOCAL
+        com_foto = sorted((i for i in indices if tem_foto[i]), key=lambda i: ids[i], reverse=True)
+        return [{"id": ids[i], "tipo_lixo": tipos[i]} for i in com_foto[:MAX_FOTOS_POR_LOCAL]]
+
+    pontos = []
+
+    # Denúncia isolada = cluster de tamanho 1. Mesma fórmula de peso dos clusters;
+    # o app decide se mostra como círculo branco ou entra no heatmap colorido,
+    # com base no campo num_denuncias (LIMITE_DESTAQUE no App.js).
+    for i, label in enumerate(labels):
+        if label == -1:
+            pontos.append({
+                "lat": float(coords[i][0]),
+                "lng": float(coords[i][1]),
+                "weight": calcular_peso(1),
+                "num_denuncias": 1,
+                "fotos": fotos_de([i]),
+            })
+
+    for label in set(labels):
+        if label == -1:
+            continue
+        indices = [i for i, rotulo in enumerate(labels) if rotulo == label]
+        centro_lat, centro_lng = coords[indices].mean(axis=0)
+        pontos.append({
+            "lat": float(centro_lat),
+            "lng": float(centro_lng),
+            "weight": calcular_peso(len(indices)),
+            "num_denuncias": len(indices),
+            "fotos": fotos_de(indices),
+        })
+
+    return jsonify({"pontos": pontos})
