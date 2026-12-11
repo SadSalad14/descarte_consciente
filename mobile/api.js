@@ -4,7 +4,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 // --- Troque pela URL pública do seu serviço no Render (sem barra no final) ---
-export const API_URL = 'https://lixo-db.onrender.com';
+export const API_URL = 'https://SEU-SERVICO.onrender.com'; // substitua pelo endereço do seu servidor no Render
 
 const CHAVE_SESSAO = 'sessaoDescarteConsciente';
 const TIMEOUT_MS = 70000; // o servidor gratuito pode levar cerca de 1 minuto para acordar
